@@ -288,6 +288,28 @@ nav a:hover { color: var(--terracotta); }
   cursor: not-allowed;
 }
 
+.cart-count {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  padding: 11px 16px;
+  background: var(--paper);
+  color: var(--brown);
+  border: 1px solid var(--gold);
+  box-shadow: 0 3px 12px rgba(48,32,23,.2);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.cart-count[hidden] {
+  display: none;
+}
+
+.cart-count:hover {
+  background: var(--cream);
+}
+
 .coming-soon {
   text-align: center;
   color: var(--olive);
@@ -381,6 +403,43 @@ nav a:hover { color: var(--terracotta); }
   cursor: not-allowed;
 }
 
+.order-notice {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 10001;
+  width: min(420px, calc(100% - 32px));
+  padding: 20px 44px 20px 24px;
+  transform: translate(-50%, -50%);
+  background: var(--paper);
+  color: var(--brown);
+  border: 1px solid var(--gold);
+  border-top: 4px solid var(--terracotta);
+  box-shadow: 0 8px 28px rgba(48,32,23,.28);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.order-notice[hidden] {
+  display: none;
+}
+
+.close-order-notice {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  padding: 0 5px;
+  background: transparent;
+  color: var(--brown);
+  border: 0;
+  font: 26px/1 Georgia, serif;
+  cursor: pointer;
+}
+
+.close-order-notice:hover {
+  color: var(--terracotta);
+}
+
 /* Photo zoom */
 
 #zoom-modal {
@@ -454,6 +513,10 @@ footer a { color: #e6c99f; }
 </head>
 
 <body>
+
+<a class="cart-count" id="cart-count" href="#cart" aria-live="polite" hidden>
+  Cart: <span id="cart-count-value">0</span> items
+</a>
 
 <header>
   <h1 class="logo">মেহুল</h1>
@@ -832,6 +895,11 @@ footer a { color: #e6c99f; }
   <img id="zoomed-photo" src="" alt="Enlarged jewellery photo">
 </div>
 
+<div class="order-notice" id="order-notice" role="status" aria-live="polite" hidden>
+  <span id="order-notice-message"></span>
+  <button class="close-order-notice" type="button" onclick="closeOrderNotice()" aria-label="Close notification">&times;</button>
+</div>
+
 <footer id="contact">
   <div class="footer-pattern">❖ ✿ ❖</div>
   <h2>মেহুল</h2>
@@ -851,6 +919,7 @@ footer a { color: #e6c99f; }
 <script>
 
 let cart = [];
+let orderNoticeTimeout;
 
 function addToCart(name, price) {
   let item = cart.find(product => product.name === name);
@@ -866,15 +935,37 @@ function addToCart(name, price) {
   }
 
   renderCart();
-  alert(name + " added to your cart!");
+}
+
+function showOrderNotice(message) {
+  const notice = document.getElementById("order-notice");
+  document.getElementById("order-notice-message").textContent = message;
+  notice.hidden = false;
+
+  clearTimeout(orderNoticeTimeout);
+  orderNoticeTimeout = setTimeout(() => {
+    notice.hidden = true;
+  }, 5000);
+}
+
+function closeOrderNotice() {
+  clearTimeout(orderNoticeTimeout);
+  document.getElementById("order-notice").hidden = true;
 }
 
 function renderCart() {
   const cartItems = document.getElementById("cart-items");
   const totalDisplay = document.getElementById("cart-total");
+  const cartCount = document.getElementById("cart-count");
+  const cartCountValue = document.getElementById("cart-count-value");
 
   cartItems.innerHTML = "";
   let total = 0;
+  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  cartCountValue.textContent = itemCount;
+  cartCount.hidden = itemCount === 0;
+  cartCount.lastChild.textContent = itemCount === 1 ? " item" : " items";
 
   if (cart.length === 0) {
     cartItems.innerHTML = "<p>Your cart is empty.</p>";
@@ -967,8 +1058,7 @@ document.addEventListener("keydown", function(event) {
   }
 });
 
-// EXISTING GOOGLE APPS SCRIPT CONNECTION
-// Original URL and original payload fields preserved.
+// Original Google Apps Script connection used by this store.
 
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzR3kN2WD_xTPPcdY7p_o2gSpYsB5b1KzLdJxCXN9lOaqkdiI0Os9OSFRkC__nehd4i/exec";
 
@@ -977,7 +1067,7 @@ document.getElementById("order-form").addEventListener("submit", async function(
   event.preventDefault();
 
   if (cart.length === 0) {
-    alert("Your cart is empty!");
+    showOrderNotice("Your cart is empty. Add an item before confirming your order.");
     return;
   }
 
@@ -1008,7 +1098,7 @@ document.getElementById("order-form").addEventListener("submit", async function(
       body: JSON.stringify(payload)
     });
 
-    alert("Your order request has been sent. We are checking your order.");
+    showOrderNotice("Your order request has been sent. We are checking your order.");
 
     cart = [];
     renderCart();
@@ -1016,7 +1106,7 @@ document.getElementById("order-form").addEventListener("submit", async function(
 
   } catch (error) {
 
-    alert("Unable to send your order. Please try again.");
+    showOrderNotice("Unable to send your order. Please try again.");
 
   } finally {
 
@@ -1031,3 +1121,4 @@ document.getElementById("order-form").addEventListener("submit", async function(
 
 </body>
 </html>
+
